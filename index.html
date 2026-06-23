@@ -138,6 +138,7 @@ tbody td:nth-child(5),thead th:nth-child(5){max-width:95px;overflow:hidden;text-
   <select id="f-industry"><option value="">All industries</option></select>
   <span class="tog" id="t-mega">★ Mega only</span>
   <span class="tog on" id="t-years">⊞ Year columns</span>
+  <script>if(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)){var _ty=document.getElementById("t-years"); if(_ty) _ty.classList.remove("on");}</script>
   <div class="spacer"></div>
   <button class="btn" id="b-clear">Clear</button>
   <button class="btn" id="b-csv">↓ CSV</button>
@@ -170,6 +171,8 @@ let ALL = [];           // server result (depends on group/source)
 let VIEW = [];          // after client-side filters + sort
 const S = { group:'', source:'', search:'', zip:'', industry:'', mega:false,
             years:true, sort:'total', dir:'desc' };
+const IS_MOBILE=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+if(IS_MOBILE) S.years=false;
 
 const usd = n => '$'+Math.round(+n||0).toLocaleString('en-US');
 const usdc = n => '$'+(+n||0).toLocaleString('en-US',{maximumFractionDigits:0});
@@ -181,7 +184,7 @@ async function load(){
     p_zips: ZIPS,
     p_groups: S.group ? [S.group] : null,
     p_sources: S.source ? [S.source] : null,
-    p_sort: 'total', p_limit: (/iPhone|iPad|Android/i.test(navigator.userAgent)?1500:30000), p_offset: 0
+    p_sort: 'total', p_limit: 30000, p_offset: 0
   });
   if(error){ showErr(error.message); return; }
   ALL = (data||[]).map(r => ({...r, by_year: r.by_year||{}}));
