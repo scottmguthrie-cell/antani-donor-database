@@ -148,6 +148,17 @@ tbody td:nth-child(5),thead th:nth-child(5){max-width:95px;overflow:hidden;text-
 <div class="wrap">
   <div id="loading">Loading donor intelligence…</div>
   <table id="tbl" style="display:none"><thead id="thead"></thead><tbody id="tbody"></tbody></table>
+  <div id="pager" style="display:none;align-items:center;gap:10px;padding:12px 4px;color:var(--mut);font-size:12px">
+    <button class="btn" id="pg-first">« First</button>
+    <button class="btn" id="pg-prev">‹ Prev</button>
+    <span id="pg-info" class="mono"></span>
+    <button class="btn" id="pg-next">Next ›</button>
+    <button class="btn" id="pg-last">Last »</button>
+    <span style="margin-left:12px">Per page:</span>
+    <select id="pg-size">
+      <option>50</option><option selected>100</option><option>250</option><option value="999999">All</option>
+    </select>
+  </div>
 </div>
 
 <div class="scrim" id="scrim"><div class="panel" id="panel"></div></div>
@@ -171,8 +182,9 @@ let ALL = [];           // server result (depends on group/source)
 let VIEW = [];          // after client-side filters + sort
 const S = { group:'', source:'', search:'', zip:'', industry:'', mega:false,
             years:true, sort:'total', dir:'desc' };
+S.page=1; S.pageSize=100;
 const IS_MOBILE=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-if(IS_MOBILE) S.years=false;
+/* mobile uses pagination, full view */
 
 const usd = n => '$'+Math.round(+n||0).toLocaleString('en-US');
 const usdc = n => '$'+(+n||0).toLocaleString('en-US',{maximumFractionDigits:0});
@@ -231,9 +243,26 @@ function applyView(){
     if(av<bv)return S.dir==='asc'?-1:1; if(av>bv)return S.dir==='asc'?1:-1; return 0;
   });
   VIEW=rows;
+  if(S._keepPage){S._keepPage=false;}else{S.page=1;}
   renderStats(); renderTable();
 }
 
+function renderPager(pages,start){
+  const p=document.getElementById('pager'); if(!VIEW.length){p.style.display='none';return;}
+  p.style.display='flex';
+  document.getElementById('pg-info').textContent=
+    `${(start+1).toLocaleString()}\u2013${Math.min(start+ +S.pageSize,VIEW.length).toLocaleString()} of ${VIEW.length.toLocaleString()}  (pg ${S.page}/${pages})`;
+  document.getElementById('pg-first').disabled=document.getElementById('pg-prev').disabled=(S.page<=1);
+  document.getElementById('pg-last').disabled=document.getElementById('pg-next').disabled=(S.page>=pages);
+}
+function gotoPage(n){S.page=n;renderTable();document.querySelector('.wrap').scrollTop=0;}
+function wirePager(){
+  document.getElementById('pg-first').onclick=()=>gotoPage(1);
+  document.getElementById('pg-prev').onclick=()=>gotoPage(S.page-1);
+  document.getElementById('pg-next').onclick=()=>gotoPage(S.page+1);
+  document.getElementById('pg-last').onclick=()=>gotoPage(1e9);
+  document.getElementById('pg-size').onchange=e=>{S.pageSize=e.target.value;S.page=1;renderTable();};
+}
 function renderStats(){
   const n=VIEW.length, ct=VIEW.reduce((s,r)=>s+ +r.num_contribs,0),
     tot=VIEW.reduce((s,r)=>s+ +r.total,0), fed=VIEW.reduce((s,r)=>s+ +r.fec_total,0),
@@ -262,7 +291,11 @@ function renderTable(){
   document.getElementById('thead').innerHTML=head;
 
   const tb=document.getElementById('tbody');
-  const frag=VIEW.map((r,i)=>{
+  const ps=+S.pageSize, pages=Math.max(1,Math.ceil(VIEW.length/ps));
+  if(S.page>pages)S.page=pages; if(S.page<1)S.page=1;
+  const start=(S.page-1)*ps, slice=VIEW.slice(start,start+ps);
+  renderPager(pages,start);
+  const frag=slice.map((r,k)=>{ const i=start+k;
     const mega=+r.total>=100000;
     const yc = yr?YEARS.map(y=>{const v=r.by_year[y]; return `<td class="yr${v?' has':''}">${v?usd(v).replace('$',''):'·'}</td>`;}).join(''):'';
     return `<tr class="${mega?'mega-row':''}" data-id="${esc(r.donor_id)}">`+
@@ -417,6 +450,7 @@ document.getElementById('b-csv').addEventListener('click',exportCSV);
 document.getElementById('b-pdf').addEventListener('click',exportPDF);
 
 // boot
+wirePager();
 loadGroups();
 load();
 </script>
