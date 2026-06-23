@@ -181,7 +181,7 @@ async function load(){
     p_zips: ZIPS,
     p_groups: S.group ? [S.group] : null,
     p_sources: S.source ? [S.source] : null,
-    p_sort: 'total', p_limit: 30000, p_offset: 0
+    p_sort: 'total', p_limit: (/iPhone|iPad|Android/i.test(navigator.userAgent)?1500:30000), p_offset: 0
   });
   if(error){ showErr(error.message); return; }
   ALL = (data||[]).map(r => ({...r, by_year: r.by_year||{}}));
@@ -199,7 +199,12 @@ function buildFilterOptions(){
 }
 async function loadGroups(){
   const { data } = await db.rpc('get_recipient_groups');
-  if(data) fill('#f-group','All recipients', data.map(d=>d.recipient_group||d).filter(Boolean));
+  if(!data) return;
+  const el=document.querySelector('#f-group'); const cur=el.value;
+  el.innerHTML='<option value="">All recipients</option>'+
+    data.filter(d=>d.recipient_group).map(d=>
+      `<option value="${esc(d.recipient_group)}">${esc(d.display||d.recipient_group)}</option>`).join('');
+  el.value=cur;
 }
 function fill(sel,first,arr){
   const el=document.querySelector(sel); const cur=el.value;
